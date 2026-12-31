@@ -231,6 +231,12 @@ export const sileo = {
 
 	dismiss: dismissToast,
 
+	/**
+	 * Whether a toast is still up: shown or waiting its turn, and not on its way
+	 * out. False once it was closed, swiped away, dismissed or timed out.
+	 */
+	has: (id: string) => store.toasts.some((t) => t.id === id && !t.exiting),
+
 	clear: (position?: SileoPosition) =>
 		store.update((prev) =>
 			position ? prev.filter((t) => t.position !== position) : [],

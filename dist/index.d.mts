@@ -56,6 +56,11 @@ declare const sileo: {
     action: (opts: SileoOptions) => string;
     promise: <T>(promise: Promise<T> | (() => Promise<T>), opts: SileoPromiseOptions<T>) => Promise<T>;
     dismiss: (id: string) => void;
+    /**
+     * Whether a toast is still up: shown or waiting its turn, and not on its way
+     * out. False once it was closed, swiped away, dismissed or timed out.
+     */
+    has: (id: string) => boolean;
     clear: (position?: SileoPosition) => void;
 };
 declare function Toaster({ children, position, offset, options, theme, closeButton, toastLimit, }: SileoToasterProps): any;
