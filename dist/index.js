@@ -218,7 +218,9 @@ const Check = ()=>/*#__PURE__*/ jsxRuntime.jsx(Icon, {
     const open = hasDesc && isExpanded && !isLoading;
     const allowExpand = isLoading ? false : canExpand != null ? canExpand : !interruptKey || interruptKey === id;
     const headerKey = `${view.state}-${view.title}`;
-    const filterId = `sileo-gooey-${id}`;
+    // An id is the app's to choose and may hold spaces or quotes, which an
+    // unquoted `url(#…)` can't: the filter would be dropped.
+    const filterId = `sileo-gooey-${id.replace(/[^\w-]/g, "_")}`;
     const resolvedRoundness = Math.max(0, roundness != null ? roundness : DEFAULT_ROUNDNESS);
     const blur = resolvedRoundness * BLUR_RATIO;
     const headerRef = react.useRef(null);
@@ -762,7 +764,9 @@ const timeoutKey = (t)=>`${t.id}:${t.instanceId}`;
     store.update((prev)=>prev.map((t)=>t.id === id ? cc._extends({}, t, {
                 exiting: true
             }) : t));
-    setTimeout(()=>store.update((prev)=>prev.filter((t)=>t.id !== id)), EXIT_DURATION);
+    // The toast that was dismissed, not whatever has its id by then: an id shown
+    // again while this one leaves is a new toast, and stays.
+    setTimeout(()=>store.update((prev)=>prev.filter((t)=>!(t.id === id && t.instanceId === item.instanceId))), EXIT_DURATION);
 };
 /**
  * How long a toast stays: `undefined` is the default, `null` is no limit (until it is

@@ -90,8 +90,15 @@ const dismissToast = (id: string) => {
 		prev.map((t) => (t.id === id ? { ...t, exiting: true } : t)),
 	);
 
+	// The toast that was dismissed, not whatever has its id by then: an id shown
+	// again while this one leaves is a new toast, and stays.
 	setTimeout(
-		() => store.update((prev) => prev.filter((t) => t.id !== id)),
+		() =>
+			store.update((prev) =>
+				prev.filter(
+					(t) => !(t.id === id && t.instanceId === item.instanceId),
+				),
+			),
 		EXIT_DURATION,
 	);
 };

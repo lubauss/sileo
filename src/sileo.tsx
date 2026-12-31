@@ -160,7 +160,9 @@ export const Sileo = memo(function Sileo({
 		: (canExpand ?? (!interruptKey || interruptKey === id));
 
 	const headerKey = `${view.state}-${view.title}`;
-	const filterId = `sileo-gooey-${id}`;
+	// An id is the app's to choose and may hold spaces or quotes, which an
+	// unquoted `url(#…)` can't: the filter would be dropped.
+	const filterId = `sileo-gooey-${id.replace(/[^\w-]/g, "_")}`;
 	const resolvedRoundness = Math.max(0, roundness ?? DEFAULT_ROUNDNESS);
 	const blur = resolvedRoundness * BLUR_RATIO;
 
