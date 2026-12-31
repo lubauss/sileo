@@ -560,7 +560,9 @@ export const Sileo = memo(function Sileo({
 			if (exiting || !onDismiss) return;
 			if (swipeActiveRef.current) return;
 			const target = e.target as HTMLElement;
-			if (target.closest("[data-sileo-button]")) return;
+			// Not the buttons: capturing the pointer for the swipe sends their click to
+			// the toast, and they would do nothing.
+			if (target.closest("[data-sileo-button], [data-sileo-close]")) return;
 			pointerStartRef.current = e.clientY;
 			swipeActiveRef.current = true;
 			e.currentTarget.setPointerCapture(e.pointerId);

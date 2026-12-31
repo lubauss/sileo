@@ -575,7 +575,9 @@ const Check = ()=>/*#__PURE__*/ jsxRuntime.jsx(Icon, {
         if (exiting || !onDismiss) return;
         if (swipeActiveRef.current) return;
         const target = e.target;
-        if (target.closest("[data-sileo-button]")) return;
+        // Not the buttons: capturing the pointer for the swipe sends their click to
+        // the toast, and they would do nothing.
+        if (target.closest("[data-sileo-button], [data-sileo-close]")) return;
         pointerStartRef.current = e.clientY;
         swipeActiveRef.current = true;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -762,11 +764,17 @@ const timeoutKey = (t)=>`${t.id}:${t.instanceId}`;
             }) : t));
     setTimeout(()=>store.update((prev)=>prev.filter((t)=>t.id !== id)), EXIT_DURATION);
 };
+/**
+ * How long a toast stays: `undefined` is the default, `null` is no limit (until it is
+ * dismissed), and 0 or less is no timer and no autopilot, as before.
+ */ const resolveDuration = (duration)=>duration === undefined ? DEFAULT_TOAST_DURATION : duration;
 const resolveAutopilot = (opts, duration)=>{
     var _ref, _ref1;
-    if (opts.autopilot === false || !duration || duration <= 0) return {};
+    if (opts.autopilot === false) return {};
+    if (duration !== null && duration <= 0) return {};
     const cfg = typeof opts.autopilot === "object" ? opts.autopilot : undefined;
-    const clamp = (v)=>Math.min(duration, Math.max(0, v));
+    // A toast with no limit opens and folds like any other: nothing to clamp to.
+    const clamp = (v)=>duration === null ? Math.max(0, v) : Math.min(duration, Math.max(0, v));
     return {
         expandDelayMs: clamp((_ref = cfg == null ? void 0 : cfg.expand) != null ? _ref : AUTO_EXPAND_DELAY),
         collapseDelayMs: clamp((_ref1 = cfg == null ? void 0 : cfg.collapse) != null ? _ref1 : AUTO_COLLAPSE_DELAY)
@@ -779,8 +787,8 @@ const mergeOptions = (options)=>{
     });
 };
 const buildSileoItem = (merged, id, fallbackPosition)=>{
-    var _merged_duration, _ref, _merged_position;
-    const duration = (_merged_duration = merged.duration) != null ? _merged_duration : DEFAULT_TOAST_DURATION;
+    var _ref, _merged_position;
+    const duration = resolveDuration(merged.duration);
     const auto = resolveAutopilot(merged, duration);
     return cc._extends({}, merged, {
         id,
@@ -791,7 +799,7 @@ const buildSileoItem = (merged, id, fallbackPosition)=>{
     });
 };
 const createToast = (options)=>{
-    var _merged_id, _merged_duration;
+    var _merged_id;
     const live = store.toasts.filter((t)=>!t.exiting);
     const merged = mergeOptions(options);
     const id = (_merged_id = merged.id) != null ? _merged_id : generateId();
@@ -816,7 +824,7 @@ const createToast = (options)=>{
     }
     return {
         id,
-        duration: (_merged_duration = merged.duration) != null ? _merged_duration : DEFAULT_TOAST_DURATION
+        duration: resolveDuration(merged.duration)
     };
 };
 const updateToast = (id, options)=>{
@@ -905,6 +913,9 @@ function Toaster({ children, position = "top-right", offset, options, theme, clo
     const [toasts, setToasts] = react.useState(store.toasts);
     const [activeId, setActiveId] = react.useState();
     const hoverRef = react.useRef(false);
+    // The toast the pointer is on, so that timers start again if it is taken away
+    // from under the pointer: no mouseleave comes from an element that is gone.
+    const hoveredIdRef = react.useRef(null);
     const timersRef = react.useRef(new Map());
     // Track when each timer was started and its scheduled duration so we can
     // pause on hover and resume with the remaining time instead of resetting.
@@ -933,10 +944,11 @@ function Toaster({ children, position = "top-right", offset, options, theme, clo
         timerMetaRef.current.clear();
     }, []);
     const scheduleItem = react.useCallback((item, overrideDur)=>{
-        var _ref, _item_duration;
+        var _ref;
         const key = timeoutKey(item);
         if (timersRef.current.has(key)) return;
-        const dur = (_ref = overrideDur != null ? overrideDur : remainingRef.current.get(key)) != null ? _ref : (_item_duration = item.duration) != null ? _item_duration : DEFAULT_TOAST_DURATION;
+        // No limit (null): no timer. It stays until it is dismissed.
+        const dur = (_ref = overrideDur != null ? overrideDur : remainingRef.current.get(key)) != null ? _ref : resolveDuration(item.duration);
         if (dur === null || dur <= 0) return;
         // Clean up any stale remaining entry
         remainingRef.current.delete(key);
@@ -1000,6 +1012,10 @@ function Toaster({ children, position = "top-right", offset, options, theme, clo
         for (const id of handlersCache.current.keys()){
             if (!toastIds.has(id)) handlersCache.current.delete(id);
         }
+        if (hoverRef.current && hoveredIdRef.current !== null && !toastIds.has(hoveredIdRef.current)) {
+            hoverRef.current = false;
+            hoveredIdRef.current = null;
+        }
         schedule(toasts);
     }, [
         toasts,
@@ -1041,10 +1057,12 @@ function Toaster({ children, position = "top-right", offset, options, theme, clo
         cached = {
             enter: (e)=>{
                 setActiveId((prev)=>prev === toastId ? prev : toastId);
+                hoveredIdRef.current = toastId;
                 handleMouseEnterRef.current == null ? void 0 : handleMouseEnterRef.current.call(handleMouseEnterRef, e);
             },
             leave: (e)=>{
                 setActiveId((prev)=>prev === latestRef.current ? prev : latestRef.current);
+                hoveredIdRef.current = null;
                 handleMouseLeaveRef.current == null ? void 0 : handleMouseLeaveRef.current.call(handleMouseLeaveRef, e);
             },
             dismiss: ()=>dismissToast(toastId)
